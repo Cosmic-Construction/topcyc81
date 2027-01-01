@@ -32,8 +32,10 @@ C(z) = 1 + sum_{N≥1} |C_N| z^N
 
 ### 2. Pairs May Intersect (Section 4)
 - Fundamental topology: Two circles intersect at 2 points (lens shape)
-- Count: $|\mathbb{X}_N|$ [OEIS A261070]
-- Sequence: 0,1,4,15,50,162,506,1558,4727,14227,...
+- Count with exactly one pair: $|\mathbb{X}_N|$ [the column of OEIS A261070 with two crossing points]
+- Sequence: 0,0,1,4,15,50,162,506,1558,4727,14227,...
+- Count with any number of separate pairs: $|^2\mathbb{X}_N|$
+- Sequence: 1,1,3,8,27,90,330,1225,4729,18554,74234,...
 
 **Core Formula**: $|X_N^(1)| = |X_{N-1}| + D_{N-2}$
 
@@ -45,12 +47,13 @@ X(z) = 1 + z^2 D(z)C(z)/(1-zC(z))
 D(z) = (1/2)C(z)[C^2(z) + C(z^2)]
 ```
 
-### 3. Triples May Intersect (Section 6)
+### 3. Triples May Intersect (Section 5)
 - Six fundamental triple-intersection topologies
-- Count: $|^3\mathbb{X}_N|$ [OEIS A250001]
-- Sequence: 0,1,3,14,61,252,1019,4127,17242,74007,...
+- Count: $|^3\mathbb{X}_N|$ [equal to OEIS A250001 only up to N=3]
+- Sequence: 1,1,3,14,61,296,1561,8479,47390,271327,...
+- The paper prints 252,1019,4127,... from N=5 on, which is below its own recurrence
 
-**Six Fundamental Types** (Section 6.1):
+**Six Fundamental Types** (Section 5.1):
 1. **³·¹X₃** (RGB Spot): All 3 mutually intersect, symmetry S₃
 2. **³·²X₃** (Torn): Pairwise intersections only
 3. **³·³X₃** (Linear Chain): 3 in line, C₂ symmetry
@@ -89,15 +92,15 @@ D(z) = (1/2)C(z)[C^2(z) + C(z^2)]
 **Key Sequences**:
 - A000081: Rooted trees (non-intersecting)
 - A000055: Unrooted trees (sphere embeddings)
-- A261070: Pairs may intersect
-- A250001: Triples may intersect
+- A261070: Circles by number of crossing points
+- A250001: Circles crossing in any way
 - A033185: Catalan triangle variant
 
 ## Tables Summary
 
 **Table 2** (Non-intersecting): Shows |C_N| and |C_N^(f)| for N≤12
 **Table 7** (Pairs): Shows |X_N| and |X_N^(f)| for N≤11
-**Table 11** (Triples): Shows |³X_N| and |³X_N^(f)| for N≤11
+**Table 10** (Triples): Shows |³X_N| and |³X_N^(f)| for N≤11
 
 ## Figures
 
@@ -128,7 +131,6 @@ Each diagram shows graph where:
 - Section 1: Paired Parentheses & Catalan Numbers
 - Section 2: Non-intersecting Circles (implemented)
 - Section 3: Marked Circles (not implemented)
-- Section 4: Pairs Intersecting (implemented)
-- Section 5: Tree/Forest Interpretation
-- Section 6: Triples Intersecting (implemented)
+- Section 4: One Pair, and Any Number of Pairs in 4.4 (implemented)
+- Section 5: Triples Intersecting (implemented)
 
