@@ -11,8 +11,9 @@ You are an expert on topological arrangements of non-intersecting circles in the
 
 This repository implements computational tools for counting and analyzing topologically distinct arrangements of circles under various intersection constraints:
 1. **Non-intersecting circles**: Completely separated (nested or disjoint)
-2. **Pairs may intersect**: Exactly one pair intersects at two points  
-3. **Triples may intersect**: Up to three circles mutually intersect
+2. **One pair intersects**: Exactly one pair crosses at two points
+3. **Pairs may intersect**: Any number of pairs may cross, but no circle crosses more than one other
+4. **Triples may intersect**: Circles may cross in clusters of two or three
 
 ## Core Mathematical Concepts
 
@@ -60,13 +61,15 @@ class CircleTopology:
     def non_intersecting_circles(n: int) -> int:
         """Rooted trees sequence A000081"""
         
-    @lru_cache(maxsize=None) 
-    def pairs_may_intersect(n: int) -> int:
-        """Sequence A261070"""
-        
     @lru_cache(maxsize=None)
+    def one_pair_intersects(n: int) -> int:
+        """|X_n|, the column of A261070 with two crossing points"""
+        
+    def pairs_may_intersect(n: int) -> int:
+        """|2X_n|, not in the OEIS under this name"""
+        
     def triples_may_intersect(n: int) -> int:
-        """Sequence A250001"""
+        """|3X_n|, equal to A250001 only up to n=3"""
 ```
 
 **Key Algorithm Pattern**:
@@ -84,7 +87,7 @@ Analyzes clusters connected by flip operations:
 
 ### Testing: `test_circle_topology.py`
 
-13 unit tests verify:
+The unit tests verify:
 - Catalan number computation
 - Base case correctness
 - Recurrence relation validity
@@ -128,8 +131,8 @@ Analyzes clusters connected by flip operations:
 - **A000081**: Rooted trees = non-intersecting circles
 - **A000055**: Unrooted trees = sphere embeddings  
 - **A000108**: Catalan numbers = well-formed parentheses
-- **A261070**: Pairs may intersect
-- **A250001**: Triples may intersect (complete affine arrangements)
+- **A261070**: Circles by number of crossing points (exactly one pair: the column with two)
+- **A250001**: Circles crossing in any way (more than triples from n=4 on)
 - **A033185**: Variant of Catalan triangle
 
 ## File Structure
@@ -194,9 +197,8 @@ Optimization approaches:
 | Section 2: Non-intersecting | `non_intersecting_circles()` | ✓ Complete |
 | Section 2.2: Sphere embeddings | Partial in flip_transforms.py | Partial |
 | Section 3: Marked circles | Not implemented | Future |
-| Section 4: Pairs intersecting | `pairs_may_intersect()` | ✓ Complete |
-| Section 5: Tree interpretation | Implicit in recurrences | Theory |
-| Section 6: Triples intersecting | `triples_may_intersect()` | ✓ Complete |
+| Section 4: Pairs intersecting | `one_pair_intersects()`, `pairs_may_intersect()` | ✓ Complete |
+| Section 5: Triples intersecting | `triples_may_intersect()` | ✓ Complete |
 
 ## Theoretical Depth
 

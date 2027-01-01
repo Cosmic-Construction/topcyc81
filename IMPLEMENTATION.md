@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository implements algorithms from the paper ["Topologically Distinct Sets of Non-intersecting Circles in the Plane"](https://arxiv.org/abs/1603.00077) by Richard J. Mathar, with extensions to analyze dimensional progressions through 4D hypersphere embeddings.
+This repository implements algorithms from the paper ["Topologically Distinct Sets of Non-intersecting Circles in the Plane"](https://arxiv.org/abs/1603.00077) by Richard J. Mathar, with extensions to analyze dimensional progressions up to a 4D hypersphere embeddings.
 
 ## Dimensional Progression Framework
 
@@ -15,16 +15,16 @@ This implementation explores how circle topologies reduce as we move through dim
 | **1D** | A000108 | Catalan numbers - all labeled/ordered arrangements | None (full labeling) |
 | **2D** | A000081 | Rooted trees - planar embeddings | Quotient by ordering (commutative) |
 | **3D** | A000055 | Unrooted trees - sphere surface | Quotient by root choice (flip transformations) |
-| **4D** | Theoretical | Hypersphere surface | Quotient by centrosymmetry & full rotations |
+| **4D** | A000055 | Unrooted trees - hypersphere surface | None: nothing more to forget |
 
-**Key Insight**: Each dimension reduces the count by identifying topologies that become equivalent under additional symmetry operations.
+**Key Insight**: Two steps reduce the count. Leaving the line frees the order, and closing the plane into a sphere frees the root. Further dimensions free nothing, so the count stops falling.
 
 ### Example Progression for Small N
 
 ```
-N=4: 14 (1D) → 9 (2D) → 3 (3D) → 2 (4D)
-N=5: 42 (1D) → 20 (2D) → 6 (3D) → 3 (4D)
-N=6: 132 (1D) → 48 (2D) → 11 (3D) → 6 (4D)
+N=4: 14 (1D) → 9 (2D) → 3 (3D) → 3 (4D)
+N=5: 42 (1D) → 20 (2D) → 6 (3D) → 6 (4D)
+N=6: 132 (1D) → 48 (2D) → 11 (3D) → 11 (4D)
 ```
 
 ## Mathematical Framework
@@ -80,34 +80,31 @@ Flip-equivalence clusters are sets of Matula numbers (the rooted representatives
 
 For 3 circles the two labels are orthogonal coordinates of the four expressions. For 4 circles they still cross — `[4]` meets all three clusters, and `[3+1]` meets two — but cluster `{12,13,14,17}` contains both `p7 = 17` and `p6 = 13`, two expressions of partition `[4]`. `python flip_transforms.py` prints the incidence for every Cn with n < 10.
 
-### 4D Hypersphere Embedding - Theoretical Extension
+### 4D Hypersphere Embedding
 
-A 4D hypersphere provides additional symmetry beyond 3D sphere flips. For tree topologies, this quotients by:
-- **Centrosymmetry**: Reflection through the center point
-- **Full spatial rotations**: Complete SO(4) group actions
-- **Antipodal identification**: Points and their antipodes identified
+Separate spheres in a 3-sphere are counted by A000055 again, and so are their counterparts in every higher dimension. [SOLUTION.md](SOLUTION.md) explains why.
 
-The 4D reduction further collapses symmetric structures. Empirically:
-- Trees with high automorphism groups merge
-- The pattern shows h(n) ≈ u(n) - u(n-1) + h(n-1) for large n
-- Base cases established from symmetry analysis
+### One Pair Intersecting (Section 4)
 
-**4D cluster counts** (theoretical):
-- Sequence: 1, 1, 1, 1, 2, 3, 6, 11, 23, 44, ...
-- Each value ≤ corresponding 3D sphere count
-- Represents maximal quotient by geometric symmetries
+Exactly one pair of circles crosses, at two points. The pair has three regions inside: the lens and two sides that can swap.
 
-### Pairs Intersecting (Section 4)
+**Sequence |X_n|**: 0, 0, 1, 4, 15, 50, 162, 506, 1558, 4727, 14227... (the column of OEIS A261070 with two crossing points)
 
-When exactly one pair of circles may intersect at two points, the count follows different recurrences involving the distribution of circles in 5 regions created by the intersecting pair.
+### Any Number of Pairs Intersecting (Section 4.4)
 
-**Sequence |X_n|**: 0, 1, 4, 15, 50, 162, 506, 1558, 4727, 14227... (OEIS A261070)
+Any number of pairs may cross, as long as no circle crosses more than one other.
 
-### Triples Intersecting (Section 6)
+**Sequence |²X_n|**: 1, 1, 3, 8, 27, 90, 330, 1225, 4729, 18554, 74234...
 
-When up to three circles may mutually intersect, six new fundamental topologies appear beyond the pair intersection case. The analysis examines symmetry properties of regions.
+### Triples Intersecting (Section 5)
 
-**Sequence |³X_n|**: 0, 1, 3, 14, 61, 252, 1019, 4127, 17242, 74007... (OEIS A250001)
+Three circles can cross in six more ways, each with its own symmetry.
+
+**Sequence |³X_n|**: 1, 1, 3, 14, 61, 296, 1561, 8479, 47390, 271327...
+
+**Where this differs from the paper**: the printed table has 252, 1019, 4127, 17242, 74007 from five circles on. It agrees with the paper's recurrence up to four circles and falls below it after that. The tests list every arrangement of up to six circles without using the recurrence, and find 296 and 1561.
+
+**OEIS A250001** (1, 1, 3, 14, 173, 16951) counts circles crossing in any way, so it includes clusters of four and more. For four circles, 173 = 61 + 112, where 112 is the number of clusters of four.
 
 ## Files in This Repository
 
@@ -117,11 +114,13 @@ When up to three circles may mutually intersect, six new fundamental topologies 
   - `rooted_trees(n)`: Computes OEIS A000081
   - `unrooted_trees(n)`: Computes OEIS A000055 using Otter's formula
   - `sphere_surface_clusters(n)`: Maps n circles to 3D sphere embeddings
-  - `hypersphere_4d_clusters(n)`: Theoretical 4D hypersphere quotient
+  - `hypersphere_4d_clusters(n)`: The same count for spheres in a 3-sphere
   - `catalan_number(n)`: Computes Catalan numbers (for reference)
   - `non_intersecting_circles(n)`: Maps to rooted_trees(n+1)
-  - `pairs_may_intersect(n)`: Recursive counting for pair intersections
-  - `triples_may_intersect(n)`: Recursive counting for triple intersections
+  - `one_pair_intersects(n)`: Exactly one crossing pair, |X_n|
+  - `pairs_may_intersect(n)`: Any number of separate crossing pairs, |²X_n|
+  - `triples_may_intersect(n)`: Crossing clusters of two or three, |³X_n|
+  - `CROSSINGS`: The kinds of cluster, each with the cycle index of its regions
   - Generating function coefficient computation
 
 - **`flip_transforms.py`**: Flip transformation analysis
@@ -141,10 +140,12 @@ When up to three circles may mutually intersect, six new fundamental topologies 
 ### Testing and Documentation
 
 - **`test_circle_topology.py`**: Comprehensive test suite
-  - 27 unit tests covering all major functions
+  - Unit tests covering all major functions
   - Validation against known OEIS sequences (A000108, A000081, A000055)
   - Dimensional progression tests (1D→2D→3D→4D)
   - Recurrence relation tests
+  - Crossing circles checked against the paper and a full listing
+  - Numbers in the documents checked against the code
   - Otter's formula verification
   - Flip transformation cluster tests (C4-C9 verified against A000055)
 
@@ -201,12 +202,12 @@ def unrooted_trees(n: int) -> int:
     return a_n - correction
 ```
 
-### 3. Pairs Intersecting
+### 3. Crossing Circles
 
-Uses recursive decomposition considering:
-- Circles can be wrapped by a non-intersecting circle
-- Circles can be inside one of 3 regions of an intersecting pair
-- Symmetry constraints on equivalent arrangements
+The same three steps serve one circle, pairs and triples:
+1. A piece is a circle round anything, or a cluster with anything in its regions
+2. The fillings of a cluster are counted by its cycle index (Pólya)
+3. An arrangement is any collection of pieces (Euler transform)
 
 ### 4. Triples Intersecting
 
@@ -229,10 +230,10 @@ from circle_topology import CircleTopology
 print(CircleTopology.non_intersecting_circles(5))  # Output: 20
 
 # Pairs may intersect  
-print(CircleTopology.pairs_may_intersect(5))  # Output: 64
+print(CircleTopology.pairs_may_intersect(5))  # Output: 90
 
 # Triples may intersect
-print(CircleTopology.triples_may_intersect(5))  # Output: 252
+print(CircleTopology.triples_may_intersect(5))  # Output: 296
 
 # Generate sequence
 seq = CircleTopology.generate_sequence(10, 'none')
@@ -246,7 +247,7 @@ Run the test suite:
 python test_circle_topology.py
 ```
 
-All 13 tests validate:
+The tests validate:
 - Correct rooted tree computation
 - Catalan number accuracy
 - Non-intersecting circle counts
@@ -261,8 +262,9 @@ All 13 tests validate:
 2. OEIS Sequences:
    - A000081: Number of unlabeled rooted trees
    - A000108: Catalan numbers
-   - A261070: Circles with one pair intersecting
-   - A250001: Circles with triple intersections allowed
+   - A261070: Circles by number of crossing points (one pair: the column with two)
+   - A250001: Circles crossing in any way
+   - A002995: Plane trees (pairs of points on a loop)
 
 3. Related combinatorics:
    - Dyck paths and nested parentheses

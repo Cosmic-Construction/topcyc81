@@ -127,39 +127,41 @@ Our implementation matches OEIS A000081 (rooted trees):
 | 9  | 719           | ✓              | 106                  |
 | 10 | 1842          | ✓              | 235                  |
 
-### Pairs Intersecting (Table 7 in Paper)
+### One Pair Intersecting
 
-Implementation follows the |X_N| sequence:
+`one_pair_intersects(n)` matches the paper's |X_N| for every n up to 11:
 
-| n  | |X_n| (Paper) | Implementation Status |
-|----|---------------|----------------------|
-| 2  | 1             | Implemented          |
-| 3  | 4             | Implemented          |
-| 4  | 15            | Implemented          |
-| 5  | 50            | Implemented          |
-| 6  | 162           | Implemented          |
-| 7  | 506           | Implemented          |
-| 8  | 1558          | Implemented          |
+| n  | \|X_n\| |
+|----|-------|
+| 2  | 1     |
+| 3  | 4     |
+| 4  | 15    |
+| 5  | 50    |
+| 6  | 162   |
+| 7  | 506   |
+| 8  | 1558  |
 
-Matches OEIS A261070 (first 3 terms explicitly mentioned in paper).
+This is the column of OEIS A261070 with two crossing points.
 
-### Triples Intersecting (Table 11 in Paper)
+### Pairs and Triples Intersecting
 
-Implementation follows the |³X_N| sequence:
+`pairs_may_intersect(n)` matches the paper's |²X_N| for every n up to 11. `triples_may_intersect(n)` matches its |³X_N| up to four circles:
 
-| n  | |³X_n| (Paper) | Implementation Status |
-|----|----------------|----------------------|
-| 1  | 1              | Implemented          |
-| 2  | 3              | Implemented          |
-| 3  | 14             | Implemented          |
-| 4  | 61             | Implemented          |
-| 5  | 252            | Implemented          |
-| 6  | 1019           | Implemented          |
-| 7  | 4127           | Implemented          |
+| n  | \|²X_n\| | \|³X_n\| | \|³X_n\| as printed |
+|----|--------|--------|--------------------|
+| 1  | 1      | 1      | 1                  |
+| 2  | 3      | 3      | 3                  |
+| 3  | 8      | 14     | 14                 |
+| 4  | 27     | 61     | 61                 |
+| 5  | 90     | 296    | 252                |
+| 6  | 330    | 1561   | 1019               |
+| 7  | 1225   | 8479   | 4127               |
 
-Matches OEIS A250001 (complete affine plane arrangements).
+From five circles on, the printed table falls below the paper's own recurrence. The tests list every arrangement of up to six circles one by one and agree with the recurrence.
 
-## Six Fundamental Triple-Intersection Topologies (Section 6.1)
+OEIS A250001 counts circles crossing in any way, so it agrees only up to three circles.
+
+## Six Fundamental Triple-Intersection Topologies (Section 5.1)
 
 The paper identifies 6 new topologies when 3 circles mutually intersect:
 
@@ -193,14 +195,14 @@ The paper provides generating functions for each case:
 C(z) = exp(Σ(j≥1) z^j·C(z^j)/j)
 ```
 
-### Pairs Intersecting (Section 4.2)
+### One Pair Intersecting (Section 4.2)
 ```
 X(z) = 1 + z²D(z)C(z)/(1-zC(z))
 where D(z) = C(z)·D̂(z)
 and D̂(z) = (C(z)² + C(z²))/2
 ```
 
-### Triples Intersecting (Section 6.2)
+### Triples Intersecting (Section 5.2)
 Extends pairs with contributions from 6 fundamental topologies, each with their symmetry-based generating functions.
 
 ## Implementation Notes
@@ -238,8 +240,7 @@ Based on the paper figures, potential additions:
 - **Section 2**: Non-intersecting circles (implemented)
 - **Section 2.2**: Sphere embeddings and flip transforms (partial)
 - **Section 3**: Marked circles (not yet implemented)
-- **Section 4**: Pairs intersecting (implemented)
-- **Section 5**: Tree interpretation (theoretical basis)
-- **Section 6**: Triples intersecting (implemented)
+- **Section 4**: One pair intersecting, and any number of pairs in 4.4 (implemented)
+- **Section 5**: Triples intersecting (implemented)
 
 All mathematical formulas and sequences have been validated against the paper's tables and OEIS entries.

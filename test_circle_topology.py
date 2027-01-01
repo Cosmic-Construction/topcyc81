@@ -8,6 +8,8 @@ sets of circles with various intersection constraints.
 import re
 import tempfile
 import unittest
+from functools import lru_cache
+from itertools import product
 from pathlib import Path
 
 from circle_topology import CircleTopology
@@ -61,17 +63,17 @@ class TestCircleTopology(unittest.TestCase):
         """Test base cases for pairs intersection."""
         self.assertEqual(self.topology.pairs_may_intersect(0), 1)
         self.assertEqual(self.topology.pairs_may_intersect(1), 1)
-        # For n=2, we can have nested or intersecting
-        self.assertGreaterEqual(self.topology.pairs_may_intersect(2), 2)
+        # Two circles are apart, nested, or crossing
+        self.assertEqual(self.topology.pairs_may_intersect(2), 3)
     
     def test_triples_may_intersect_base_cases(self):
         """Test base cases for triples intersection."""
         self.assertEqual(self.topology.triples_may_intersect(0), 1)
         self.assertEqual(self.topology.triples_may_intersect(1), 1)
-        self.assertEqual(self.topology.triples_may_intersect(2), 2)
-        # For n=3, should have more configurations than pairs
-        self.assertGreaterEqual(self.topology.triples_may_intersect(3), 
-                               self.topology.pairs_may_intersect(3))
+        self.assertEqual(self.topology.triples_may_intersect(2), 3)
+        # Three circles can cross in six ways that no pair shows
+        self.assertEqual(self.topology.triples_may_intersect(3),
+                         self.topology.pairs_may_intersect(3) + 6)
     
     def test_monotonic_increase_with_intersection_freedom(self):
         """Test that allowing more intersections increases or maintains count."""
@@ -217,18 +219,55 @@ class TestDimensionalProgression(unittest.TestCase):
                     f"Sphere clusters for n={n} should be {expected_value}"
                 )
     
-    def test_hypersphere_4d_clusters_base_cases(self):
-        """Test 4D hypersphere cluster base cases."""
-        # Base cases for 4D hypersphere
-        self.assertEqual(self.topology.hypersphere_4d_clusters(0), 1)
-        self.assertEqual(self.topology.hypersphere_4d_clusters(1), 1)
-        self.assertEqual(self.topology.hypersphere_4d_clusters(2), 1)
-        self.assertEqual(self.topology.hypersphere_4d_clusters(3), 1)
-        self.assertEqual(self.topology.hypersphere_4d_clusters(4), 2)
-        self.assertEqual(self.topology.hypersphere_4d_clusters(5), 3)
-    
+    def test_hypersphere_counts_flip_clusters(self):
+        """A 3-sphere has the same clusters as a sphere, listed one by one."""
+        from flip_transforms import find_flip_clusters, generate_rooted_trees
+        for n in range(9):
+            with self.subTest(n=n):
+                listed = find_flip_clusters(list(generate_rooted_trees(n + 1)))
+                self.assertEqual(self.topology.hypersphere_4d_clusters(n), len(listed))
+
+    def test_hypersphere_counts_free_trees_past_the_table(self):
+        """Nothing is approximated for larger n (OEIS A000055)."""
+        for n, expected in {10: 235, 11: 551, 12: 1301, 15: 19320}.items():
+            with self.subTest(n=n):
+                self.assertEqual(self.topology.hypersphere_4d_clusters(n), expected)
+
+    def test_closed_line_still_has_order(self):
+        """On a loop, pairs of points give plane trees (OEIS A002995), not free trees.
+
+        SOLUTION.md uses this: order is lost by leaving one dimension, and the
+        root by closing the space up. Here the root goes and the order stays.
+        """
+        def words(opens, closes):
+            if opens == closes == 0:
+                yield ''
+            if opens:
+                for rest in words(opens - 1, closes + 1):
+                    yield '(' + rest
+            if closes:
+                for rest in words(opens, closes - 1):
+                    yield ')' + rest
+
+        def partners(word):
+            """How far round the loop each point's partner lies."""
+            waiting, away = [], [0] * len(word)
+            for here, letter in enumerate(word):
+                if letter == '(':
+                    waiting.append(here)
+                else:
+                    there = waiting.pop()
+                    away[there], away[here] = here - there, there - here
+            return tuple(a % len(word) for a in away)
+
+        for n, expected in enumerate([1, 1, 1, 2, 3, 6, 14, 34, 95]):
+            with self.subTest(n=n):
+                loops = {min(p[i:] + p[:i] for i in range(max(1, 2 * n)))
+                         for p in map(partners, words(n, 0))}
+                self.assertEqual(len(loops), expected)
+
     def test_dimensional_reduction_monotonic(self):
-        """Test that each dimension reduces or maintains count."""
+        """Test that leaving the line and closing the plane each reduce the count."""
         # Each higher dimension should have fewer or equal clusters
         for n in range(1, 10):
             with self.subTest(n=n):
@@ -237,43 +276,36 @@ class TestDimensionalProgression(unittest.TestCase):
                 sphere = self.topology.sphere_surface_clusters(n)
                 hypersphere = self.topology.hypersphere_4d_clusters(n)
                 
-                # 1D ≥ 2D ≥ 3D ≥ 4D
+                # 1D ≥ 2D ≥ 3D = 4D
                 self.assertGreaterEqual(catalan, planar,
                     f"Catalan should be ≥ planar for n={n}")
                 self.assertGreaterEqual(planar, sphere,
                     f"Planar should be ≥ sphere for n={n}")
-                self.assertGreaterEqual(sphere, hypersphere,
-                    f"Sphere should be ≥ hypersphere for n={n}")
+                self.assertEqual(sphere, hypersphere,
+                    f"Sphere and hypersphere should agree for n={n}")
     
     def test_dimensional_progression_known_values(self):
         """Test known values in the dimensional progression table."""
-        # From problem statement
         test_cases = [
-            # n, catalan, planar, sphere, expected_hypersphere (from pattern)
-            (0, 1, 1, 1, 1),
-            (1, 1, 1, 1, 1),
-            (2, 2, 2, 1, 1),
-            (3, 5, 4, 2, 1),
-            (4, 14, 9, 3, 2),
-            (5, 42, 20, 6, 3),
-            (6, 132, 48, 11, 6),
-            (7, 429, 115, 23, 11),
-            (8, 1430, 286, 47, 23),
-            (9, 4862, 719, 106, 44),
+            # n, catalan, planar, sphere (a hypersphere gives the same)
+            (0, 1, 1, 1),
+            (1, 1, 1, 1),
+            (2, 2, 2, 1),
+            (3, 5, 4, 2),
+            (4, 14, 9, 3),
+            (5, 42, 20, 6),
+            (6, 132, 48, 11),
+            (7, 429, 115, 23),
+            (8, 1430, 286, 47),
+            (9, 4862, 719, 106),
         ]
         
-        for n, exp_cat, exp_planar, exp_sphere, exp_hyper in test_cases:
+        for n, exp_cat, exp_planar, exp_sphere in test_cases:
             with self.subTest(n=n):
                 self.assertEqual(self.topology.catalan_number(n), exp_cat)
                 self.assertEqual(self.topology.non_intersecting_circles(n), exp_planar)
                 self.assertEqual(self.topology.sphere_surface_clusters(n), exp_sphere)
-                # 4D is theoretical, so we check it computes something reasonable
-                hyper = self.topology.hypersphere_4d_clusters(n)
-                self.assertLessEqual(hyper, exp_sphere,
-                    f"Hypersphere should be ≤ sphere for n={n}")
-                if n <= 9:
-                    self.assertEqual(hyper, exp_hyper,
-                        f"Hypersphere for n={n} should be {exp_hyper}")
+                self.assertEqual(self.topology.hypersphere_4d_clusters(n), exp_sphere)
     
     def test_unrooted_from_rooted_formula(self):
         """Test Otter's formula relating unrooted to rooted trees."""
@@ -287,6 +319,145 @@ class TestDimensionalProgression(unittest.TestCase):
                 rooted = self.topology.rooted_trees(n)
                 self.assertLessEqual(unrooted, rooted,
                     f"Unrooted trees should be ≤ rooted trees for n={n}")
+
+
+# The ways circles can cross in a cluster of at most three, for listing them one
+# by one: how many circles, how many regions inside, and the swaps of regions
+# that leave the picture the same. A lone circle is the first.
+CROSSING_SHAPES = {
+    'circle': (1, 1, []),
+    'pair': (2, 3, [(1, 0, 2)]),
+    'rgb spot': (3, 7, [(1, 2, 0, 4, 5, 3, 6), (1, 0, 2, 3, 5, 4, 6)]),
+    'torn': (3, 7, [(1, 2, 0, 4, 5, 3, 6), (1, 0, 2, 3, 5, 4, 6)]),
+    'chain': (3, 5, [(1, 0, 3, 2, 4)]),
+    'compressed': (3, 7, [(1, 0, 3, 2, 4, 5, 6), (0, 1, 2, 3, 5, 4, 6)]),
+    'shrunk': (3, 7, [(1, 0, 3, 2, 4, 5, 6), (0, 1, 2, 3, 5, 4, 6)]),
+    'bundle': (3, 5, []),
+}
+
+
+def same_pictures(swaps, regions):
+    """Every rearrangement of the regions that the swaps generate."""
+    found = {tuple(range(regions))}
+    fresh = list(found)
+    while fresh:
+        fresh = [new for old in fresh for swap in swaps
+                 for new in [tuple(old[i] for i in swap)]
+                 if new not in found and not found.add(new)]
+    return found
+
+
+def shares(n, regions):
+    """Every way to share n circles among the regions."""
+    if regions == 1:
+        yield (n,)
+        return
+    for first in range(n + 1):
+        for rest in shares(n - first, regions - 1):
+            yield (first,) + rest
+
+
+@lru_cache(maxsize=None)
+def list_single(n, most):
+    """List the arrangements of n circles that are one piece, side by side with nothing."""
+    found = set()
+    for shape, (circles, regions, swaps) in CROSSING_SHAPES.items():
+        if circles > min(n, most):
+            continue
+        same = same_pictures(swaps, regions)
+        for share in shares(n - circles, regions):
+            for inside in product(*(list_arrangements(k, most) for k in share)):
+                found.add((shape, min(tuple(inside[i] for i in s) for s in same)))
+    return sorted(found)
+
+
+@lru_cache(maxsize=None)
+def list_arrangements(n, most):
+    """List the arrangements of n circles in which at most `most` cross in a cluster."""
+    if n == 0:
+        return [()]
+    return sorted({tuple(sorted(rest + (piece,)))
+                   for k in range(1, n + 1)
+                   for piece in list_single(k, most)
+                   for rest in list_arrangements(n - k, most)})
+
+
+class TestCrossingCircles(unittest.TestCase):
+    """Check the counts of crossing circles against the paper and a full listing."""
+
+    def test_pairs_match_the_paper(self):
+        """Any number of separate pairs may cross: |2X_N| in the paper."""
+        expected = [1, 1, 3, 8, 27, 90, 330, 1225, 4729, 18554, 74234, 300828]
+        self.assertEqual(CircleTopology.generate_sequence(11, 'pairs'), expected)
+
+    def test_one_pair_matches_the_paper(self):
+        """Exactly one pair crosses: |X_N| in the paper, and column 1 of OEIS A261070."""
+        expected = [0, 0, 1, 4, 15, 50, 162, 506, 1558, 4727, 14227, 42521]
+        self.assertEqual([CircleTopology.one_pair_intersects(n) for n in range(12)], expected)
+
+    def test_triples_match_the_paper_up_to_four(self):
+        """|3X_N| as printed in the paper, where its table follows its recurrence."""
+        self.assertEqual(CircleTopology.generate_sequence(4, 'triples'), [1, 1, 3, 14, 61])
+
+    def test_triples_past_four(self):
+        """The paper's recurrence gives these. Its printed table has 252, 1019, 4127."""
+        self.assertEqual([CircleTopology.triples_may_intersect(n) for n in range(5, 10)],
+                         [296, 1561, 8479, 47390, 271327])
+
+    def test_triples_and_oeis_a250001(self):
+        """All arrangements of four circles are ours plus the 112 linked fours."""
+        all_arrangements = [1, 1, 3, 14, 173]
+        linked_fours = 112
+        for n in range(4):
+            self.assertEqual(CircleTopology.triples_may_intersect(n), all_arrangements[n])
+        self.assertEqual(CircleTopology.triples_may_intersect(4),
+                         all_arrangements[4] - linked_fours)
+
+    def test_counts_match_a_full_listing(self):
+        """Draw up every arrangement one by one, without any formula, and count."""
+        for count, most, top in ((CircleTopology.non_intersecting_circles, 1, 8),
+                                 (CircleTopology.pairs_may_intersect, 2, 6),
+                                 (CircleTopology.triples_may_intersect, 3, 6)):
+            for n in range(top + 1):
+                with self.subTest(most=most, n=n):
+                    self.assertEqual(count(n), len(list_arrangements(n, most)))
+
+    def test_one_pair_matches_a_full_listing(self):
+        """Of the listed arrangements, keep those with a single crossing pair."""
+        for n in range(7):
+            with self.subTest(n=n):
+                listed = [a for a in list_arrangements(n, 2) if str(a).count("'pair'") == 1]
+                self.assertEqual(CircleTopology.one_pair_intersects(n), len(listed))
+
+
+class TestDocumentedNumbers(unittest.TestCase):
+    """The numbers in the documents are the ones the code returns."""
+
+    FOLDER = Path(__file__).parent
+
+    def test_commented_results(self):
+        """`topology.count(5)  # Returns 20` has to be true wherever it is written."""
+        call = re.compile(r'(?:topology|CircleTopology)\.(\w+)\((\d+)\)\)?\s+# (?:Returns|Output:)? ?(\d+)')
+        for name, least in (('README.md', 6), ('IMPLEMENTATION.md', 3), ('SOLUTION.md', 4)):
+            found = call.findall((self.FOLDER / name).read_text(encoding='utf-8'))
+            self.assertGreaterEqual(len(found), least, name)
+            for method, n, written in found:
+                with self.subTest(file=name, method=method, n=n):
+                    self.assertEqual(getattr(CircleTopology, method)(int(n)), int(written))
+
+    def test_dimension_tables(self):
+        """Each row of the four-column tables is line, plane, sphere, hypersphere."""
+        row = re.compile(r'^\| (\d+) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \|$', re.M)
+        for name in ('README.md', 'SOLUTION.md'):
+            rows = row.findall((self.FOLDER / name).read_text(encoding='utf-8'))
+            self.assertEqual([int(r[0]) for r in rows], list(range(10)), name)
+            for written in rows:
+                n, *counts = map(int, written)
+                with self.subTest(file=name, n=n):
+                    self.assertEqual(counts, [CircleTopology.catalan_number(n),
+                                              CircleTopology.non_intersecting_circles(n),
+                                              CircleTopology.sphere_surface_clusters(n),
+                                              CircleTopology.hypersphere_4d_clusters(n)])
 
 
 class TestFlipTransformations(unittest.TestCase):
